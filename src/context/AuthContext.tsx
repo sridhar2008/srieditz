@@ -12,7 +12,7 @@ import {
 } from 'firebase/auth';
 import { doc, getDoc, serverTimestamp, setDoc } from 'firebase/firestore';
 import { auth, db, googleProvider } from '../lib/firebase';
-import { fetchAuthIdentity } from '../services/api';
+import { ApiHttpError, fetchAuthIdentity } from '../services/api';
 import { createNotification, ensureStudioSeededByAdmin } from '../services/studioService';
 import { UserProfile } from '../types/studio';
 
@@ -100,18 +100,21 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       Boolean(firebaseUser.emailVerified) && ADMIN_EMAILS.includes(emailNormalized);
 
     setUser(firebaseUser);
-    setIsAdmin(isVerifiedAdminEmail);
 
     try {
       const identity = await fetchAuthIdentity();
-      const adminFlag = Boolean(identity.isAdmin || isVerifiedAdminEmail);
+      const adminFlag = Boolean(identity.isAdmin);
       setIsAdmin(adminFlag);
       if (adminFlag) {
         await ensureStudioSeededByAdmin();
       }
-    } catch {
-      setIsAdmin(isVerifiedAdminEmail);
-      if (isVerifiedAdminEmail) {
+    } catch (err) {
+      // Only fall back on static hosting (404 / unreachable backend), never when backend explicitly rejects (401/403)
+      const status = err instanceof ApiHttpError ? err.status : undefined;
+      const isStaticHostFallback = status === undefined || status === 404 || status === 405;
+      const adminFlag = isStaticHostFallback ? isVerifiedAdminEmail : false;
+      setIsAdmin(adminFlag);
+      if (adminFlag) {
         await ensureStudioSeededByAdmin();
       }
     }

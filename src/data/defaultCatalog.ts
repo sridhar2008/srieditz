@@ -1,7 +1,7 @@
 import { EditingService, PortfolioItem, ProjectStatus, PromoBanner, SiteSettings } from '../types/studio';
 
 function resolveAssetUrl(assetPath: string): string {
-  const base = import.meta.env.BASE_URL || '/';
+  const base = import.meta.env?.BASE_URL || '/';
   const cleanAsset = assetPath.replace(/^\/+/, '');
   if (base === './' || base === '.') return `./${cleanAsset}`;
   return `${base.endsWith('/') ? base : `${base}/`}${cleanAsset}`;

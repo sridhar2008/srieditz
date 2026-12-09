@@ -2,13 +2,16 @@ import React, { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { AlertCircle, ArrowRight, CheckCircle2 } from 'lucide-react';
 import { StudioLogo } from '../../components/common/StudioLogo';
+import { TurnstileWidget, isTurnstileConfigured } from '../../components/common/TurnstileWidget';
 import { useAuth } from '../../context/AuthContext';
+import { verifyTurnstileToken } from '../../services/api';
 
 export const SignupPage: React.FC = () => {
   const { user, isAdmin, isAuthReady, loginWithGoogle, registerWithEmail } = useAuth();
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [turnstileToken, setTurnstileToken] = useState('');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [created, setCreated] = useState(false);
@@ -39,8 +42,16 @@ export const SignupPage: React.FC = () => {
       setError('Password must be at least 6 characters.');
       return;
     }
+    if (isTurnstileConfigured && !turnstileToken) {
+      setError('Please complete the verification challenge before creating your account.');
+      return;
+    }
+
     try {
       setLoading(true);
+      if (isTurnstileConfigured && turnstileToken) {
+        await verifyTurnstileToken(turnstileToken);
+      }
       await registerWithEmail(name, email, password);
       setCreated(true);
     } catch (err) {
@@ -102,8 +113,9 @@ export const SignupPage: React.FC = () => {
         ) : (
           <form onSubmit={(e) => void handleSubmit(e)} className="space-y-4">
             <div>
-              <label className="block text-xs font-medium text-zinc-300 mb-1.5">Full Name</label>
+              <label htmlFor="signup-name" className="block text-xs font-medium text-zinc-300 mb-1.5">Full Name</label>
               <input
+                id="signup-name"
                 type="text"
                 required
                 maxLength={100}
@@ -114,8 +126,9 @@ export const SignupPage: React.FC = () => {
               />
             </div>
             <div>
-              <label className="block text-xs font-medium text-zinc-300 mb-1.5">Email Address</label>
+              <label htmlFor="signup-email" className="block text-xs font-medium text-zinc-300 mb-1.5">Email Address</label>
               <input
+                id="signup-email"
                 type="email"
                 required
                 value={email}
@@ -125,8 +138,9 @@ export const SignupPage: React.FC = () => {
               />
             </div>
             <div>
-              <label className="block text-xs font-medium text-zinc-300 mb-1.5">Password</label>
+              <label htmlFor="signup-password" className="block text-xs font-medium text-zinc-300 mb-1.5">Password</label>
               <input
+                id="signup-password"
                 type="password"
                 required
                 minLength={6}
@@ -136,6 +150,11 @@ export const SignupPage: React.FC = () => {
                 className="w-full px-3.5 py-2.5 rounded-lg bg-[#09090c] border border-zinc-800 text-sm text-white focus:outline-none focus:border-[#D4AF37]"
               />
             </div>
+
+            <TurnstileWidget
+              onVerify={setTurnstileToken}
+              onExpire={() => setTurnstileToken('')}
+            />
 
             {error && (
               <div className="flex items-start gap-2 rounded-lg bg-red-950/50 border border-red-800/60 px-3 py-2.5 text-xs text-red-200">
@@ -152,6 +171,18 @@ export const SignupPage: React.FC = () => {
               <span>{loading ? 'Creating Account...' : 'Create Account'}</span>
               <ArrowRight className="w-4 h-4" />
             </button>
+
+            <p className="text-[11px] text-center text-zinc-500">
+              By creating an account, you agree to our{' '}
+              <Link to="/terms" className="text-zinc-300 hover:text-[#D4AF37] underline">
+                Terms
+              </Link>{' '}
+              and{' '}
+              <Link to="/privacy" className="text-zinc-300 hover:text-[#D4AF37] underline">
+                Privacy Policy
+              </Link>
+              .
+            </p>
           </form>
         )}
 

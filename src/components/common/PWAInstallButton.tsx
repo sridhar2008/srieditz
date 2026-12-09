@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Download, Smartphone, X } from 'lucide-react';
 import { usePWAInstall } from '../../hooks/usePWAInstall';
 
@@ -7,6 +7,15 @@ export const PWAInstallButton: React.FC<{ variant?: 'compact' | 'card' }> = ({
 }) => {
   const { isInstallable, isInstalled, isIOS, install } = usePWAInstall();
   const [showIOSGuide, setShowIOSGuide] = useState(false);
+
+  useEffect(() => {
+    if (!showIOSGuide) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setShowIOSGuide(false);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [showIOSGuide]);
 
   if (isInstalled) return null;
 
@@ -40,8 +49,17 @@ export const PWAInstallButton: React.FC<{ variant?: 'compact' | 'card' }> = ({
         </button>
 
         {showIOSGuide && (
-          <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4">
-            <div className="w-full max-w-sm rounded-2xl bg-[#111115] border border-zinc-800 p-6 shadow-2xl">
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-label="Install SRI Studio App"
+            onClick={() => setShowIOSGuide(false)}
+            className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4"
+          >
+            <div
+              onClick={(e) => e.stopPropagation()}
+              className="w-full max-w-sm rounded-2xl bg-[#111115] border border-zinc-800 p-6 shadow-2xl"
+            >
               <div className="flex items-center justify-between">
                 <h3 className="text-lg font-display font-semibold text-white">
                   Install SRI Studio App

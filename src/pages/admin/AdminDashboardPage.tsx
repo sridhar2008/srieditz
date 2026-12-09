@@ -74,6 +74,7 @@ import {
 import { ProtectedMedia } from '../../components/common/ProtectedMedia';
 import { FileDropzone } from '../../components/common/FileDropzone';
 import { AdminAnalyticsView } from '../../components/admin/AdminAnalyticsView';
+import { sanitizeUrl } from '../../utils/url';
 
 interface AdminDashboardPageProps {
   settings: SiteSettings;
@@ -276,8 +277,12 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({ settings
 
   const handleCreatePortfolio = async (e: React.FormEvent) => {
     e.preventDefault();
-    const mediaUrl = portUrls[0] || portManualUrl.trim();
-    if (!mediaUrl || !portTitle.trim()) return;
+    const rawMediaUrl = portUrls[0] || portManualUrl.trim();
+    const mediaUrl = sanitizeUrl(rawMediaUrl);
+    if (!mediaUrl || !portTitle.trim()) {
+      notifySaved('Please provide a valid media URL or uploaded file.');
+      return;
+    }
     await savePortfolioItem(
       {
         id: `port_${Date.now()}`,
@@ -303,12 +308,13 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({ settings
   const handleCreateBanner = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!bannerTitle.trim()) return;
+    const safeCta = sanitizeUrl(bannerCtaLink.trim()) || '/request-edit';
     await saveBanner({
       id: `banner_${Date.now()}`,
       title: bannerTitle.trim(),
       subtitle: bannerSubtitle.trim(),
       ctaLabel: bannerCtaLabel.trim(),
-      ctaLink: bannerCtaLink.trim(),
+      ctaLink: safeCta,
       imageUrl: bannerImageUrls[0] || undefined,
       displayOrder: banners.length + 1,
       active: true,
@@ -321,7 +327,13 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({ settings
 
   const handleSaveSettings = async (e: React.FormEvent) => {
     e.preventDefault();
-    await saveSiteSettings(siteDraft);
+    const cleanSettings: SiteSettings = {
+      ...siteDraft,
+      whatsappLink: siteDraft.whatsappLink ? sanitizeUrl(siteDraft.whatsappLink, { allowRelative: false }) : '',
+      instagramLink: siteDraft.instagramLink ? sanitizeUrl(siteDraft.instagramLink, { allowRelative: false }) : '',
+      youtubeLink: siteDraft.youtubeLink ? sanitizeUrl(siteDraft.youtubeLink, { allowRelative: false }) : '',
+    };
+    await saveSiteSettings(cleanSettings);
     notifySaved('Website content & contact details updated.');
   };
 
@@ -1192,7 +1204,8 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({ settings
       {/* 7. CUSTOMERS */}
       {section === 'customers' && (
         <div className="rounded-2xl border border-zinc-800 bg-[#101014] overflow-hidden">
-          <table className="w-full text-left border-collapse">
+          <div className="overflow-x-auto">
+            <table className="w-full text-left border-collapse">
             <thead>
               <tr className="border-b border-zinc-800 text-xs text-zinc-400">
                 <th className="py-3.5 px-5 font-medium">Customer</th>
@@ -1212,6 +1225,7 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({ settings
               ))}
             </tbody>
           </table>
+          </div>
         </div>
       )}
 

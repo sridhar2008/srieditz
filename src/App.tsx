@@ -17,6 +17,8 @@ import { ForgotPasswordPage } from './pages/auth/ForgotPasswordPage';
 import { RequestEditPage } from './pages/customer/RequestEditPage';
 import { CustomerDashboardPage } from './pages/customer/CustomerDashboardPage';
 import { AdminDashboardPage } from './pages/admin/AdminDashboardPage';
+import { PrivacyPolicyPage } from './pages/legal/PrivacyPolicyPage';
+import { TermsPage } from './pages/legal/TermsPage';
 import {
   DEFAULT_SITE_SETTINGS,
   INITIAL_BANNERS,
@@ -77,6 +79,8 @@ function StudioRoutes() {
         <Route path="/portfolio" element={<PortfolioPage items={portfolio} />} />
         <Route path="/reviews" element={<ReviewsPage reviews={reviews} />} />
         <Route path="/contact" element={<ContactPage settings={settings} services={services} />} />
+        <Route path="/privacy" element={<PrivacyPolicyPage settings={settings} />} />
+        <Route path="/terms" element={<TermsPage settings={settings} />} />
         <Route path="/login" element={<LoginPage />} />
         <Route path="/signup" element={<SignupPage />} />
         <Route path="/forgot-password" element={<ForgotPasswordPage />} />

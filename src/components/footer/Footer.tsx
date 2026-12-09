@@ -4,12 +4,17 @@ import { Mail, Phone, Instagram, Youtube, MessageCircle } from 'lucide-react';
 import { StudioLogo } from '../common/StudioLogo';
 import { PWAInstallButton } from '../common/PWAInstallButton';
 import { SiteSettings } from '../../types/studio';
+import { sanitizeUrl } from '../../utils/url';
 
 interface FooterProps {
   settings: SiteSettings;
 }
 
 export const Footer: React.FC<FooterProps> = ({ settings }) => {
+  const safeInstagram = sanitizeUrl(settings.instagramLink, { allowRelative: false });
+  const safeYoutube = sanitizeUrl(settings.youtubeLink, { allowRelative: false });
+  const safeWhatsapp = sanitizeUrl(settings.whatsappLink, { allowRelative: false });
+
   return (
     <footer className="border-t border-zinc-800/80 bg-[#070709] text-zinc-400">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 py-12 grid grid-cols-1 md:grid-cols-4 gap-10">
@@ -46,11 +51,11 @@ export const Footer: React.FC<FooterProps> = ({ settings }) => {
                 </a>
               </li>
             )}
-            {settings.instagramLink && (
+            {safeInstagram && (
               <li className="flex items-center gap-2.5">
                 <Instagram className="w-4 h-4 text-[#D4AF37] shrink-0" />
                 <a
-                  href={settings.instagramLink}
+                  href={safeInstagram}
                   target="_blank"
                   rel="noopener noreferrer"
                   className="hover:text-[#D4AF37] transition-colors truncate"
@@ -66,11 +71,11 @@ export const Footer: React.FC<FooterProps> = ({ settings }) => {
               </li>
             )}
           </ul>
-          {(settings.youtubeLink || settings.whatsappLink) && (
+          {(safeYoutube || safeWhatsapp) && (
             <div className="flex items-center gap-3 pt-1">
-              {settings.youtubeLink && (
+              {safeYoutube && (
                 <a
-                  href={settings.youtubeLink}
+                  href={safeYoutube}
                   target="_blank"
                   rel="noopener noreferrer"
                   aria-label="YouTube"
@@ -79,9 +84,9 @@ export const Footer: React.FC<FooterProps> = ({ settings }) => {
                   <Youtube className="w-4 h-4" />
                 </a>
               )}
-              {settings.whatsappLink && (
+              {safeWhatsapp && (
                 <a
-                  href={settings.whatsappLink}
+                  href={safeWhatsapp}
                   target="_blank"
                   rel="noopener noreferrer"
                   aria-label="WhatsApp"
@@ -95,11 +100,19 @@ export const Footer: React.FC<FooterProps> = ({ settings }) => {
         </div>
       </div>
 
-      <div className="border-t border-zinc-800/80 py-5 px-4 sm:px-6 text-xs text-zinc-500 max-w-7xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-2">
+      <div className="border-t border-zinc-800/80 py-5 px-4 sm:px-6 text-xs text-zinc-500 max-w-7xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-3">
         <span>© {new Date().getFullYear()} SRI EDITING STUDIO. All rights reserved.</span>
-        <Link to="/contact" className="hover:text-zinc-300 transition-colors">
-          Contact & Inquiries
-        </Link>
+        <div className="flex flex-wrap items-center gap-4">
+          <Link to="/privacy" className="hover:text-zinc-300 transition-colors">
+            Privacy & Retention
+          </Link>
+          <Link to="/terms" className="hover:text-zinc-300 transition-colors">
+            Terms of Service
+          </Link>
+          <Link to="/contact" className="hover:text-zinc-300 transition-colors">
+            Contact & Inquiries
+          </Link>
+        </div>
       </div>
     </footer>
   );

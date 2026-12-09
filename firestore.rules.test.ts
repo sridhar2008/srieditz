@@ -1,5 +1,9 @@
 // Firestore Security Rules Test Specification (Dirty Dozen Adversarial Suite)
 // Validates against the security invariants documented in security_spec.md.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'fs';
+import path from 'path';
 
 export const dirtyDozenPayloads = [
   {
@@ -97,3 +101,29 @@ export const dirtyDozenPayloads = [
     expected: 'PERMISSION_DENIED',
   },
 ];
+
+test('firestore.rules enforces all Dirty Dozen structural security invariants', () => {
+  const rulesText = fs.readFileSync(path.resolve(process.cwd(), 'firestore.rules'), 'utf8');
+
+  // Global deny-by-default
+  assert.match(rulesText, /match \/\{document=\*\*\}[\s\S]*allow read, write: if false;/);
+
+  // Verified admin gate preserves both authorized admins
+  assert.match(rulesText, /isVerified\(\)/);
+  assert.match(rulesText, /request\.auth\.token\.email_verified == true/);
+  assert.match(rulesText, /g03608160@gmail\.com/);
+  assert.match(rulesText, /srxxeee\.editz@gmail\.com/);
+
+  // Role escalation, ownership, ghost fields, state shortcutting, terminal lock, and timestamp guards
+  assert.match(rulesText, /incoming\(\)\.role == 'customer'/);
+  assert.match(rulesText, /data\.keys\(\)\.hasOnly\(/);
+  assert.match(rulesText, /incoming\(\)\.customerId == request\.auth\.uid/);
+  assert.match(rulesText, /incoming\(\)\.status == 'Request Submitted'/);
+  assert.match(rulesText, /!\(existing\(\)\.status in \['Completed', 'Rejected', 'Cancelled'\]\)/);
+  assert.match(rulesText, /incoming\(\)\.moderationStatus == 'pending'/);
+  assert.match(rulesText, /data\.status == 'Completed'/);
+  assert.match(rulesText, /isValidId\(id\)/);
+  assert.match(rulesText, /request\.time/);
+
+  assert.equal(dirtyDozenPayloads.length, 12);
+});

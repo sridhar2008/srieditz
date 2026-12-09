@@ -8,6 +8,7 @@ import { ServiceCard } from '../../components/cards/ServiceCard';
 import { PortfolioGrid } from '../../components/portfolio/PortfolioGrid';
 import { ReviewCard } from '../../components/reviews/ReviewCard';
 import { CustomerReview, EditingService, PortfolioItem, PromoBanner, SiteSettings } from '../../types/studio';
+import { sanitizeUrl } from '../../utils/url';
 
 interface LandingPageProps {
   settings: SiteSettings;
@@ -30,6 +31,8 @@ export const LandingPage: React.FC<LandingPageProps> = ({
   const featuredReviews = reviews.filter((r) => r.featured).slice(0, 3);
   const displayReviews = featuredReviews.length > 0 ? featuredReviews : reviews.slice(0, 3);
   const activeBanner = banners.find((b) => b.active);
+  const safeBannerCta = sanitizeUrl(activeBanner?.ctaLink || '/request-edit') || '/request-edit';
+  const safeInstagram = sanitizeUrl(settings.instagramLink, { allowRelative: false });
 
   const workflowSteps = [
     {
@@ -336,7 +339,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
             </div>
             {activeBanner.ctaLabel && (
               <Link
-                to={activeBanner.ctaLink || '/request-edit'}
+                to={safeBannerCta}
                 className="inline-flex items-center gap-2 px-5 py-3 rounded-lg bg-[#D4AF37] text-black text-sm font-semibold hover:bg-[#e5c24f] transition-colors whitespace-nowrap shrink-0"
               >
                 {activeBanner.ctaLabel}
@@ -451,9 +454,9 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                   {settings.contactEmail}
                 </a>
               )}
-              {settings.instagramLink && (
+              {safeInstagram && (
                 <a
-                  href={settings.instagramLink}
+                  href={safeInstagram}
                   target="_blank"
                   rel="noopener noreferrer"
                   className="inline-flex items-center gap-1.5 hover:text-[#D4AF37] transition-colors"

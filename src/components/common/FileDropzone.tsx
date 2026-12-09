@@ -1,6 +1,6 @@
 import React, { useRef, useState } from 'react';
 import { Upload, X, FileCheck2, AlertCircle, Loader2 } from 'lucide-react';
-import { uploadStudioFiles } from '../../services/api';
+import { deleteStudioFile, uploadStudioFiles } from '../../services/api';
 
 interface FileDropzoneProps {
   scope: string;
@@ -15,7 +15,7 @@ interface FileDropzoneProps {
 export const FileDropzone: React.FC<FileDropzoneProps> = ({
   scope,
   accept = 'image/jpeg,image/png,image/webp,video/mp4,video/quicktime,video/webm,application/pdf',
-  maxFiles = 5,
+  maxFiles = 6,
   maxMb = 35,
   uploadedUrls,
   onUploaded,
@@ -52,6 +52,15 @@ export const FileDropzone: React.FC<FileDropzoneProps> = ({
     }
   };
 
+  const handleRemove = async (idx: number, url: string) => {
+    onUploaded(uploadedUrls.filter((_, i) => i !== idx));
+    try {
+      await deleteStudioFile(url);
+    } catch {
+      // File may already be deleted or hosted externally; keep UI clean
+    }
+  };
+
   return (
     <div className="space-y-3">
       <div
@@ -65,6 +74,7 @@ export const FileDropzone: React.FC<FileDropzoneProps> = ({
         <input
           ref={inputRef}
           type="file"
+          aria-label="Upload project files"
           multiple={maxFiles > 1}
           accept={accept}
           onChange={(e) => void handleFiles(e.target.files)}
@@ -80,7 +90,7 @@ export const FileDropzone: React.FC<FileDropzoneProps> = ({
             {uploading ? 'Validating and encrypting upload...' : 'Drag & drop files or browse'}
           </p>
           <p className="text-xs text-zinc-500">
-            {helperText || `Up to ${maxFiles} files · Max ${maxMb} MB each (JPG, PNG, WEBP, MP4, MOV, PDF)`}
+            {helperText || `Up to ${maxFiles} files · Max ${maxMb} MB each (JPG, PNG, WEBP, MP4, MOV, WEBM, PDF)`}
           </p>
           <button
             type="button"
@@ -114,7 +124,7 @@ export const FileDropzone: React.FC<FileDropzoneProps> = ({
               <button
                 type="button"
                 aria-label="Remove uploaded file"
-                onClick={() => onUploaded(uploadedUrls.filter((_, i) => i !== idx))}
+                onClick={() => void handleRemove(idx, url)}
                 className="p-1 text-zinc-400 hover:text-white cursor-pointer"
               >
                 <X className="w-3.5 h-3.5" />

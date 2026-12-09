@@ -2,7 +2,10 @@ import React, { useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { CheckCircle2, Instagram, Mail, MessageCircle, Phone, Youtube } from 'lucide-react';
 import { submitContactInquiry } from '../../services/studioService';
+import { verifyTurnstileToken } from '../../services/api';
+import { TurnstileWidget, isTurnstileConfigured } from '../../components/common/TurnstileWidget';
 import { EditingService, SiteSettings } from '../../types/studio';
+import { sanitizeUrl } from '../../utils/url';
 
 interface ContactPageProps {
   settings: SiteSettings;
@@ -18,9 +21,14 @@ export const ContactPage: React.FC<ContactPageProps> = ({ settings, services }) 
   const [phone, setPhone] = useState('');
   const [category, setCategory] = useState(initialCategory);
   const [message, setMessage] = useState('');
+  const [turnstileToken, setTurnstileToken] = useState('');
   const [sending, setSending] = useState(false);
   const [sent, setSent] = useState(false);
   const [error, setError] = useState('');
+
+  const safeInstagram = sanitizeUrl(settings.instagramLink, { allowRelative: false });
+  const safeWhatsapp = sanitizeUrl(settings.whatsappLink, { allowRelative: false });
+  const safeYoutube = sanitizeUrl(settings.youtubeLink, { allowRelative: false });
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -31,9 +39,16 @@ export const ContactPage: React.FC<ContactPageProps> = ({ settings, services }) 
       setError('Please enter your name and at least 10 characters describing your inquiry.');
       return;
     }
+    if (isTurnstileConfigured && !turnstileToken) {
+      setError('Please complete the verification challenge before sending your inquiry.');
+      return;
+    }
 
     try {
       setSending(true);
+      if (isTurnstileConfigured && turnstileToken) {
+        await verifyTurnstileToken(turnstileToken);
+      }
       await submitContactInquiry({
         name,
         email,
@@ -46,6 +61,7 @@ export const ContactPage: React.FC<ContactPageProps> = ({ settings, services }) 
       setEmail('');
       setPhone('');
       setMessage('');
+      setTurnstileToken('');
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Unable to send message right now.');
     } finally {
@@ -82,13 +98,13 @@ export const ContactPage: React.FC<ContactPageProps> = ({ settings, services }) 
                   </div>
                 </div>
               )}
-              {settings.instagramLink && (
+              {safeInstagram && (
                 <div className="flex items-start gap-3">
                   <Instagram className="w-4 h-4 text-[#D4AF37] mt-1 shrink-0" />
                   <div>
                     <p className="text-xs text-zinc-500">Instagram</p>
                     <a
-                      href={settings.instagramLink}
+                      href={safeInstagram}
                       target="_blank"
                       rel="noopener noreferrer"
                       className="text-zinc-100 hover:text-[#D4AF37] transition-colors"
@@ -109,7 +125,7 @@ export const ContactPage: React.FC<ContactPageProps> = ({ settings, services }) 
               )}
             </div>
 
-            {(settings.instagramLink || settings.whatsappLink || settings.youtubeLink) && (
+            {(safeInstagram || safeWhatsapp || safeYoutube) && (
               <div className="pt-4 border-t border-zinc-800 space-y-3">
                 <p className="text-xs font-medium text-zinc-400">Quick Connect</p>
                 <div className="flex flex-wrap gap-2.5">
@@ -122,9 +138,9 @@ export const ContactPage: React.FC<ContactPageProps> = ({ settings, services }) 
                       Email Studio
                     </a>
                   )}
-                  {settings.instagramLink && (
+                  {safeInstagram && (
                     <a
-                      href={settings.instagramLink}
+                      href={safeInstagram}
                       target="_blank"
                       rel="noopener noreferrer"
                       className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg border border-zinc-700 text-xs text-zinc-200 hover:border-[#D4AF37]"
@@ -133,9 +149,9 @@ export const ContactPage: React.FC<ContactPageProps> = ({ settings, services }) 
                       Instagram
                     </a>
                   )}
-                  {settings.whatsappLink && (
+                  {safeWhatsapp && (
                     <a
-                      href={settings.whatsappLink}
+                      href={safeWhatsapp}
                       target="_blank"
                       rel="noopener noreferrer"
                       className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg border border-zinc-700 text-xs text-zinc-200 hover:border-[#D4AF37]"
@@ -144,9 +160,9 @@ export const ContactPage: React.FC<ContactPageProps> = ({ settings, services }) 
                       WhatsApp
                     </a>
                   )}
-                  {settings.youtubeLink && (
+                  {safeYoutube && (
                     <a
-                      href={settings.youtubeLink}
+                      href={safeYoutube}
                       target="_blank"
                       rel="noopener noreferrer"
                       className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg border border-zinc-700 text-xs text-zinc-200 hover:border-[#D4AF37]"
@@ -170,8 +186,9 @@ export const ContactPage: React.FC<ContactPageProps> = ({ settings, services }) 
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div>
-                <label className="block text-xs font-medium text-zinc-300 mb-1.5">Your Name</label>
+                <label htmlFor="contact-name" className="block text-xs font-medium text-zinc-300 mb-1.5">Your Name</label>
                 <input
+                  id="contact-name"
                   type="text"
                   required
                   maxLength={100}
@@ -181,8 +198,9 @@ export const ContactPage: React.FC<ContactPageProps> = ({ settings, services }) 
                 />
               </div>
               <div>
-                <label className="block text-xs font-medium text-zinc-300 mb-1.5">Email Address</label>
+                <label htmlFor="contact-email" className="block text-xs font-medium text-zinc-300 mb-1.5">Email Address</label>
                 <input
+                  id="contact-email"
                   type="email"
                   required
                   maxLength={160}
@@ -195,10 +213,11 @@ export const ContactPage: React.FC<ContactPageProps> = ({ settings, services }) 
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div>
-                <label className="block text-xs font-medium text-zinc-300 mb-1.5">
+                <label htmlFor="contact-phone" className="block text-xs font-medium text-zinc-300 mb-1.5">
                   Phone Number (Optional)
                 </label>
                 <input
+                  id="contact-phone"
                   type="tel"
                   maxLength={32}
                   value={phone}
@@ -207,10 +226,11 @@ export const ContactPage: React.FC<ContactPageProps> = ({ settings, services }) 
                 />
               </div>
               <div>
-                <label className="block text-xs font-medium text-zinc-300 mb-1.5">
+                <label htmlFor="contact-category" className="block text-xs font-medium text-zinc-300 mb-1.5">
                   Service Category
                 </label>
                 <select
+                  id="contact-category"
                   value={category}
                   onChange={(e) => setCategory(e.target.value)}
                   className="w-full px-3.5 py-2.5 rounded-lg bg-[#09090c] border border-zinc-800 text-sm text-white focus:outline-none focus:border-[#D4AF37]"
@@ -226,10 +246,11 @@ export const ContactPage: React.FC<ContactPageProps> = ({ settings, services }) 
             </div>
 
             <div>
-              <label className="block text-xs font-medium text-zinc-300 mb-1.5">
+              <label htmlFor="contact-message" className="block text-xs font-medium text-zinc-300 mb-1.5">
                 Project Description
               </label>
               <textarea
+                id="contact-message"
                 rows={5}
                 required
                 minLength={10}
@@ -240,6 +261,11 @@ export const ContactPage: React.FC<ContactPageProps> = ({ settings, services }) 
                 className="w-full px-3.5 py-2.5 rounded-lg bg-[#09090c] border border-zinc-800 text-sm text-white placeholder:text-zinc-500 focus:outline-none focus:border-[#D4AF37]"
               />
             </div>
+
+            <TurnstileWidget
+              onVerify={setTurnstileToken}
+              onExpire={() => setTurnstileToken('')}
+            />
 
             {error && <p className="text-xs text-red-400">{error}</p>}
             {sent && (

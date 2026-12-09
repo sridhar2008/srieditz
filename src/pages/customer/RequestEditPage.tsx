@@ -1,11 +1,12 @@
-import React, { useMemo, useState } from 'react';
-import { useNavigate, useSearchParams } from 'react-router-dom';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { AlertCircle, ArrowRight, Sparkles } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { FileDropzone } from '../../components/common/FileDropzone';
 import { submitProjectRequest } from '../../services/studioService';
 import { api } from '../../services/api';
 import { EditingService } from '../../types/studio';
+import { sanitizeUrl } from '../../utils/url';
 
 interface RequestEditPageProps {
   services: EditingService[];
@@ -15,10 +16,13 @@ export const RequestEditPage: React.FC<RequestEditPageProps> = ({ services }) =>
   const { user, profile } = useAuth();
   const [searchParams] = useSearchParams();
   const navigate = useNavigate();
+  const uploadSectionRef = useRef<HTMLDivElement | null>(null);
 
-  const initialServiceId = searchParams.get('service') || services[0]?.id || '';
+  const paramServiceId = searchParams.get('service');
+  const shouldScrollToUpload = searchParams.get('upload') === '1';
+
   const [projectId] = useState(() => `proj_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`);
-  const [serviceId, setServiceId] = useState(initialServiceId);
+  const [serviceId, setServiceId] = useState(paramServiceId || services[0]?.id || '');
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
   const [requirements, setRequirements] = useState('');
@@ -33,11 +37,26 @@ export const RequestEditPage: React.FC<RequestEditPageProps> = ({ services }) =>
 
   // Optional AI Scope Assistant state
   const [aiLoading, setAiLoading] = useState(false);
+  const [aiNotice, setAiNotice] = useState('');
   const [aiSuggestion, setAiSuggestion] = useState<{
     recommendedService?: string;
     suggestedStyle?: string;
     checklist?: string[];
   } | null>(null);
+
+  useEffect(() => {
+    if (paramServiceId && services.some((s) => s.id === paramServiceId)) {
+      setServiceId(paramServiceId);
+    } else if (!serviceId && services.length > 0) {
+      setServiceId(services[0].id);
+    }
+  }, [paramServiceId, services, serviceId]);
+
+  useEffect(() => {
+    if (shouldScrollToUpload && uploadSectionRef.current) {
+      uploadSectionRef.current.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }
+  }, [shouldScrollToUpload]);
 
   const selectedService = useMemo(
     () => services.find((s) => s.id === serviceId) || services[0],
@@ -52,7 +71,7 @@ export const RequestEditPage: React.FC<RequestEditPageProps> = ({ services }) =>
         reqLabel: 'Brand Name, Tagline & Color Preferences',
         reqPlaceholder: 'Enter brand name, preferred typography, monochrome or metallic gold palette, and usage targets...',
         stylePlaceholder: 'Minimalist luxury monogram, editorial serif...',
-        uploadHelper: 'Upload existing sketches, inspiration images, or brand assets (up to 5 files, 35 MB max each)',
+        uploadHelper: 'Upload existing sketches, inspiration images, or brand assets (up to 6 files, 35 MB max each)',
         formatOptions: ['Transparent PNG + Vector SVG', 'High-Res PNG + Dark/Light Variants', 'Animated Intro + Logo Pack'],
       };
     }
@@ -89,6 +108,7 @@ export const RequestEditPage: React.FC<RequestEditPageProps> = ({ services }) =>
       return;
     }
     setError('');
+    setAiNotice('');
     try {
       setAiLoading(true);
       const res = await api.post('/ai/suggest', { brief: description });
@@ -96,9 +116,13 @@ export const RequestEditPage: React.FC<RequestEditPageProps> = ({ services }) =>
       if (res.data?.suggestedStyle && !preferredStyle) {
         setPreferredStyle(res.data.suggestedStyle);
       }
-    } catch {
-      // Silently ignore if AI key isn't configured in environment
+    } catch (err) {
       setAiSuggestion(null);
+      setAiNotice(
+        err instanceof Error && err.message
+          ? `Brief assistant unavailable (${err.message}). You can still describe your preferred style manually below.`
+          : 'Brief assistant is currently unavailable. Please enter your preferred style manually below.'
+      );
     } finally {
       setAiLoading(false);
     }
@@ -117,11 +141,21 @@ export const RequestEditPage: React.FC<RequestEditPageProps> = ({ services }) =>
       return;
     }
 
-    const links = referenceLinkInput
+    const rawLinks = referenceLinkInput
       .split(/[\n,]+/)
       .map((s) => s.trim())
       .filter(Boolean)
       .slice(0, 5);
+
+    const safeLinks: string[] = [];
+    for (const candidate of rawLinks) {
+      const cleaned = sanitizeUrl(candidate, { allowRelative: false });
+      if (!cleaned) {
+        setError('Reference links must start with https:// or http:// (invalid URL detected).');
+        return;
+      }
+      safeLinks.push(cleaned);
+    }
 
     try {
       setSubmitting(true);
@@ -138,7 +172,7 @@ export const RequestEditPage: React.FC<RequestEditPageProps> = ({ services }) =>
         requirements: requirements.trim(),
         preferredStyle: preferredStyle.trim(),
         deliveryFormat,
-        referenceLinks: links,
+        referenceLinks: safeLinks,
         attachmentUrls,
         notes: notes.trim(),
         contactPhone: contactPhone.trim(),
@@ -170,10 +204,11 @@ export const RequestEditPage: React.FC<RequestEditPageProps> = ({ services }) =>
       >
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
           <div>
-            <label className="block text-xs font-medium text-zinc-300 mb-1.5">
+            <label htmlFor="req-service" className="block text-xs font-medium text-zinc-300 mb-1.5">
               Editing Service
             </label>
             <select
+              id="req-service"
               value={selectedService?.id || ''}
               onChange={(e) => setServiceId(e.target.value)}
               className="w-full px-3.5 py-2.5 rounded-lg bg-[#09090c] border border-zinc-800 text-sm text-white focus:outline-none focus:border-[#D4AF37]"
@@ -192,10 +227,11 @@ export const RequestEditPage: React.FC<RequestEditPageProps> = ({ services }) =>
           </div>
 
           <div>
-            <label className="block text-xs font-medium text-zinc-300 mb-1.5">
+            <label htmlFor="req-title" className="block text-xs font-medium text-zinc-300 mb-1.5">
               Project Title
             </label>
             <input
+              id="req-title"
               type="text"
               required
               minLength={3}
@@ -210,7 +246,9 @@ export const RequestEditPage: React.FC<RequestEditPageProps> = ({ services }) =>
 
         <div>
           <div className="flex items-center justify-between mb-1.5">
-            <label className="text-xs font-medium text-zinc-300">Project Description</label>
+            <label htmlFor="req-description" className="text-xs font-medium text-zinc-300">
+              Project Description
+            </label>
             <button
               type="button"
               disabled={aiLoading}
@@ -222,6 +260,7 @@ export const RequestEditPage: React.FC<RequestEditPageProps> = ({ services }) =>
             </button>
           </div>
           <textarea
+            id="req-description"
             rows={4}
             required
             minLength={10}
@@ -231,6 +270,9 @@ export const RequestEditPage: React.FC<RequestEditPageProps> = ({ services }) =>
             placeholder="Describe what you are sharing, the mood you want, and any specific details..."
             className="w-full px-3.5 py-2.5 rounded-lg bg-[#09090c] border border-zinc-800 text-sm text-white placeholder:text-zinc-500 focus:outline-none focus:border-[#D4AF37]"
           />
+          {aiNotice && (
+            <p className="mt-2 text-xs text-zinc-400">{aiNotice}</p>
+          )}
           {aiSuggestion && (
             <div className="mt-3 rounded-xl bg-[#16161d] border border-[#D4AF37]/30 p-4 text-xs space-y-1.5">
               <p className="font-semibold text-[#D4AF37]">
@@ -251,10 +293,11 @@ export const RequestEditPage: React.FC<RequestEditPageProps> = ({ services }) =>
         </div>
 
         <div>
-          <label className="block text-xs font-medium text-zinc-300 mb-1.5">
+          <label htmlFor="req-requirements" className="block text-xs font-medium text-zinc-300 mb-1.5">
             {adaptiveHints.reqLabel}
           </label>
           <textarea
+            id="req-requirements"
             rows={3}
             maxLength={2000}
             value={requirements}
@@ -266,10 +309,11 @@ export const RequestEditPage: React.FC<RequestEditPageProps> = ({ services }) =>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
           <div>
-            <label className="block text-xs font-medium text-zinc-300 mb-1.5">
+            <label htmlFor="req-style" className="block text-xs font-medium text-zinc-300 mb-1.5">
               Preferred Editing Style
             </label>
             <input
+              id="req-style"
               type="text"
               maxLength={200}
               value={preferredStyle}
@@ -280,10 +324,11 @@ export const RequestEditPage: React.FC<RequestEditPageProps> = ({ services }) =>
           </div>
 
           <div>
-            <label className="block text-xs font-medium text-zinc-300 mb-1.5">
+            <label htmlFor="req-format" className="block text-xs font-medium text-zinc-300 mb-1.5">
               Preferred Delivery Format
             </label>
             <select
+              id="req-format"
               value={deliveryFormat}
               onChange={(e) => setDeliveryFormat(e.target.value)}
               className="w-full px-3.5 py-2.5 rounded-lg bg-[#09090c] border border-zinc-800 text-sm text-white focus:outline-none focus:border-[#D4AF37]"
@@ -298,9 +343,9 @@ export const RequestEditPage: React.FC<RequestEditPageProps> = ({ services }) =>
           </div>
         </div>
 
-        <div>
+        <div ref={uploadSectionRef}>
           <label className="block text-xs font-medium text-zinc-300 mb-1.5">
-            Upload Project Photos or Clips (Private & Encrypted)
+            Upload Project Photos or Clips (Private & Protected)
           </label>
           <FileDropzone
             scope={projectId}
@@ -314,22 +359,24 @@ export const RequestEditPage: React.FC<RequestEditPageProps> = ({ services }) =>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
           <div>
-            <label className="block text-xs font-medium text-zinc-300 mb-1.5">
+            <label htmlFor="req-links" className="block text-xs font-medium text-zinc-300 mb-1.5">
               Reference / Large Footage Cloud Links (Optional)
             </label>
             <input
+              id="req-links"
               type="text"
               value={referenceLinkInput}
               onChange={(e) => setReferenceLinkInput(e.target.value)}
-              placeholder="Paste Google Drive, Dropbox, or Reel reference URLs"
+              placeholder="Paste https:// Google Drive, Dropbox, or Reel URLs"
               className="w-full px-3.5 py-2.5 rounded-lg bg-[#09090c] border border-zinc-800 text-sm text-white placeholder:text-zinc-500 focus:outline-none focus:border-[#D4AF37]"
             />
           </div>
           <div>
-            <label className="block text-xs font-medium text-zinc-300 mb-1.5">
+            <label htmlFor="req-phone" className="block text-xs font-medium text-zinc-300 mb-1.5">
               Contact Phone / WhatsApp (Optional)
             </label>
             <input
+              id="req-phone"
               type="tel"
               maxLength={32}
               value={contactPhone}
@@ -341,10 +388,11 @@ export const RequestEditPage: React.FC<RequestEditPageProps> = ({ services }) =>
         </div>
 
         <div>
-          <label className="block text-xs font-medium text-zinc-300 mb-1.5">
+          <label htmlFor="req-notes" className="block text-xs font-medium text-zinc-300 mb-1.5">
             Additional Notes
           </label>
           <textarea
+            id="req-notes"
             rows={2}
             maxLength={1500}
             value={notes}
@@ -361,11 +409,22 @@ export const RequestEditPage: React.FC<RequestEditPageProps> = ({ services }) =>
           </div>
         )}
 
-        <div className="flex items-center justify-end gap-3 pt-2">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pt-2">
+          <p className="text-[11px] text-zinc-500">
+            Protected under our{' '}
+            <Link to="/privacy" className="text-[#D4AF37] hover:underline">
+              Privacy & Retention Policy
+            </Link>{' '}
+            and{' '}
+            <Link to="/terms" className="text-[#D4AF37] hover:underline">
+              Terms
+            </Link>
+            .
+          </p>
           <button
             type="submit"
             disabled={submitting}
-            className="inline-flex items-center gap-2 px-6 py-3 rounded-lg bg-[#D4AF37] text-black text-sm font-semibold hover:bg-[#e5c24f] transition-colors cursor-pointer disabled:opacity-50"
+            className="inline-flex items-center justify-center gap-2 px-6 py-3 rounded-lg bg-[#D4AF37] text-black text-sm font-semibold hover:bg-[#e5c24f] transition-colors cursor-pointer disabled:opacity-50 shrink-0"
           >
             <span>{submitting ? 'Submitting Request...' : 'Submit Editing Project'}</span>
             <ArrowRight className="w-4 h-4" />
